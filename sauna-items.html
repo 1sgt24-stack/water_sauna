@@ -458,7 +458,18 @@ const PATCHES=[{id:'price-2026-11-28',run(){
       S.purchases.filter(p=>p.itemId===it.id&&p.date.slice(0,4)==='2025').forEach(p=>patch('purchases',p.id,{price:pr/fac(it)}))})}},
   /* 워터파크 전체 입장객 실적 (사용자 제공 엑셀) */
   {id:'visitors-2025-2026',run(){const V={2025:[29802,31170,15735,17347,30211,36937,69164,70587,16855,19401,11700,15721],2026:[24424,31720,11265,16839,33571,28313,59908,68500,15799,14192,12091]};
-    Object.entries(V).forEach(([y,a])=>a.forEach((v,i)=>setMap('visitors',y+'-'+pad(i+1),v)))}}];
+    Object.entries(V).forEach(([y,a])=>a.forEach((v,i)=>setMap('visitors',y+'-'+pad(i+1),v)))}},
+  /* 버블액·입욕제: 2026년 10월 구매 → 11월로 이동, 11월 재고 실사(입욕제 7, 버블액 10) 반영.
+     입욕제는 11월 구매 5개보다 재고가 2개 많아서, 8월 구매분 중 2개가 남아 있던 것으로 맞춤(8~10월 말 재고 2) */
+  {id:'bath-oct-to-nov',run(){const T={'입욕제':{stock:7,carry:2,from:'2026-08'},'버블액':{stock:10,carry:0}};
+    Object.entries(T).forEach(([n,o])=>{const it=S.items.find(i=>String(i.name).replace(/\s/g,'')===n);if(!it)return;
+      S.purchases.filter(p=>p.itemId===it.id&&p.date.slice(0,7)==='2026-10').forEach(p=>patch('purchases',p.id,{date:'2026-11-'+p.date.slice(8),memo:'월별 구매 합계 (날짜 미상, 10월→11월 수정)'}));
+      if(o.carry){for(let m=o.from;m<='2026-10';m=addYm(m,1)){const l=S.stockLogs.find(x=>x.itemId===it.id&&x.date===lastDay(m));
+        if(l)patch('stockLogs',l.id,{qty:o.carry,memo:`월말 재고 ${o.carry} (11월 실사 기준 역산)`})}}
+      S.stockLogs.filter(x=>x.itemId===it.id&&x.date.slice(0,7)==='2026-11'&&x.memo==='11월 재고 실사').forEach(x=>removeRec('stockLogs',x.id));
+      upsert('stockLogs',{id:uid('s'),date:'2026-11-29',itemId:it.id,qty:o.stock,memo:'11월 재고 실사'});
+      for(let m='2026-08';m<='2026-11';m=addYm(m,1)){const u=used(it.id,m);if(u!=null)setMap('usage',m,Object.assign({},S.usage[m]||{},{[it.id]:u}))}});
+    S.purchases.sort((a,b)=>a.date.localeCompare(b.date))}}];
 function patchData(){let ch=false;PATCHES.forEach(p=>{if(S.meta[p.id])return;p.run();setMap('meta',p.id,today());ch=true});return ch}
 /* 비품 분류 정리: 품목이 없는 비품 분류는 지우고, 분류에 큰 분류 표시가 없으면 소모품으로 */
 function tidy(){let ch=false;

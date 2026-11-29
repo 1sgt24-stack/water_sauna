@@ -789,19 +789,25 @@ function serialToDate(v){if(typeof v==='number'&&v>20000){const d=new Date(Date.
   if(typeof v==='string'){const m=v.trim().match(/^(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})/);if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3])}return null}
 const numOr0=v=>typeof v==='number'?v:(typeof v==='string'&&v.trim()!==''&&!isNaN(v.replace(/,/g,''))?Number(v.replace(/,/g,'')):0);
 async function readExcel(files){
-  await ensureXLSX();const blocks=[];
+  await ensureXLSX();const blocks=[],skipped=[];
   for(const f of files){const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
     for(const sn of wb.SheetNames){const g=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:null});
       for(let r=0;r<g.length;r++)for(let c=0;c<(g[r]||[]).length;c++){
         const h=g[r][c];if(typeof h!=='string'||h.replace(/\s/g,'')!=='일자')continue;
         let name=null;for(let k=1;k<=3&&r-k>=0&&!name;k++){const v=(g[r-k]||[])[c];if(typeof v==='string'&&v.trim())name=v.trim()}
+        const info={changes:[]};for(let rr=r+1;rr<=r+16&&rr<g.length;rr++){const L=(g[rr]||[])[c+5],V=(g[rr]||[])[c+6];if(L==null)continue;
+          const ld=serialToDate(L);if(ld){if(typeof V==='number'&&V>0)info.changes.push({date:ld,price:V});continue}
+          const k=String(L).replace(/\s|\(.*?\)/g,'');const vs=typeof V==='string'?V.trim():V;
+          if(k==='단가'&&typeof V==='number'&&V>0)info.price=V;else if(k==='단위'&&vs)info.unit=String(vs);else if(k==='주문단위'&&vs)info.orderUnit=String(vs);
+          else if(k==='1주문단위수량'&&typeof V==='number'&&V>1)info.pack=V;else if(k==='분류'&&vs)info.cat=String(vs)}
+        info.changes.sort((a,b)=>a.date.localeCompare(b.date));
         let opening=null,openYear=null;for(let cc=c+4;cc<=c+8;cc++){const v=(g[r]||[])[cc];
           if(typeof v==='string'&&/\d{4}\s*년/.test(v)){openYear=+v.match(/(\d{4})/)[1];for(let c2=cc+1;c2<=cc+2;c2++){const w=(g[r]||[])[c2];if(typeof w==='number'){opening=w;break}}break}}
         const rows=[];for(let rr=r+1;rr<g.length;rr++){const row=g[rr]||[];const d=serialToDate(row[c]);const iq=numOr0(row[c+1]),oq=numOr0(row[c+2]);
           if(!d){continue}if(!iq&&!oq)continue;rows.push({date:d,inQ:iq,outQ:oq})}
-        if(!rows.length)continue;rows.sort((a,b)=>a.date.localeCompare(b.date));
+        if(!rows.length)continue;if(!name){skipped.push(sn);continue}rows.sort((a,b)=>a.date.localeCompare(b.date));
         const startYear=openYear?openYear+1:+rows[0].date.slice(0,4);
-        blocks.push({file:f.name,sheet:sn,name:name||'(이름 없음)',opening:opening??0,hasOpening:opening!=null,startYear,rows})}}}
+        blocks.push({file:f.name,sheet:sn,name,opening:opening??0,hasOpening:opening!=null,startYear,rows,info})}}}
   if(!blocks.length)throw new Error('일자·입고 수량·불출 수량 표를 찾지 못했어요');
   const lastDate=blocks.reduce((m,b)=>b.rows[b.rows.length-1].date>m?b.rows[b.rows.length-1].date:m,'');
   const minYear=Math.min(...blocks.map(b=>b.startYear)),rangeStart=minYear+'-01-01',prevEnd=(minYear-1)+'-12-31';
@@ -809,40 +815,54 @@ async function readExcel(files){
   const items=Object.values(groups).map(gp=>{gp.blocks.sort((a,b)=>a.startYear-b.startYear);
     const k=nzName(gp.name);const it=consAll().find(i=>nzName(i.name)===k)||consAll().find(i=>{const n=nzName(i.name);return k&&n&&(n.includes(k)||k.includes(n))});
     const purchases=[],logs={},usage={};let inT=0,outT=0,bal=0;
-    gp.blocks.forEach(b=>{bal=b.opening;logs[(b.startYear-1)+'-12-31']={qty:bal,memo:'엑셀 전년도 남은 수량'};
+    gp.blocks.forEach((b,bi)=>{bal=b.hasOpening||bi===0?b.opening:bal;logs[(b.startYear-1)+'-12-31']={qty:bal,memo:'엑셀 전년도 남은 수량'};
       const endYm=b.startYear+'-12';let i=0;
       for(let m=b.startYear+'-01';m<=endYm&&m<=ymOf(lastDate);m=addYm(m,1)){
         let o=0;while(i<b.rows.length&&ymOf(b.rows[i].date)<=m){const x=b.rows[i];if(ymOf(x.date)===m){bal+=x.inQ-x.outQ;o+=x.outQ;inT+=x.inQ;outT+=x.outQ;if(x.inQ)purchases.push({date:x.date,qty:x.inQ})}i++}
         usage[m]=o;
         if(lastDay(m)<=lastDate)logs[lastDay(m)]={qty:bal,memo:'엑셀 월말 재고'};
         else logs[lastDate]={qty:bal,memo:`엑셀 기준 재고 (${+lastDate.slice(5,7)}/${+lastDate.slice(8)})`}}});
-    return{name:gp.name,itemId:it?it.id:null,itemName:it?it.name:null,purchases,logs,usage,inT,outT,end:bal,opening:gp.blocks[0].opening,files:[...new Set(gp.blocks.map(b=>b.file))]}});
+    const yp={};let meta={};gp.blocks.forEach(b=>{yp[b.startYear]=b.info;meta=Object.assign(meta,Object.fromEntries(Object.entries(b.info).filter(([k,v])=>k!=='changes'&&k!=='price'&&v!=null)))});
+    const lastInfo=gp.blocks[gp.blocks.length-1].info,lastPrice=lastInfo.changes.length?lastInfo.changes[lastInfo.changes.length-1].price:lastInfo.price;
+    return{name:gp.name,itemId:it?it.id:null,itemName:it?it.name:null,yp,meta,lastPrice:lastPrice||null,lastYear:gp.blocks[gp.blocks.length-1].startYear,purchases,logs,usage,inT,outT,end:bal,opening:gp.blocks[0].opening,files:[...new Set(gp.blocks.map(b=>b.file))]}});
   const ids=items.filter(x=>x.itemId).map(x=>x.itemId);
   const oldP=S.purchases.filter(p=>ids.includes(p.itemId)&&p.date>=rangeStart&&p.date<=lastDate).length;
   const oldL=S.stockLogs.filter(l=>ids.includes(l.itemId)&&l.date>=prevEnd&&l.date<=lastDate).length;
   const after=S.purchases.filter(p=>ids.includes(p.itemId)&&p.date>lastDate).length;
-  return{items,lastDate,rangeStart,prevEnd,oldP,oldL,after,files:[...new Set(blocks.map(b=>b.file))]}}
-function applyExcel(){const P=xlPrev;if(!P)return;let nNew=0,nP=0,nL=0;
+  return{items,lastDate,rangeStart,prevEnd,oldP,oldL,after,skipped:[...new Set(skipped)],files:[...new Set(blocks.map(b=>b.file))]}}
+function applyExcel(){const P=xlPrev;if(!P)return;let nNew=0,nP=0,nL=0,nPr=0,nUp=0;
   P.items.forEach(x=>{let id=x.itemId;
-    if(!id){const cat=/롤백|비닐|봉투|건전지/.test(x.name)?(cats().find(c=>c.name==='운영')||cats()[0]):(cats().find(c=>c.name==='어메니티')||cats()[0]);
-      const n=newItem({name:x.name.replace(/\s+/g,' ').trim(),catId:cat?cat.id:'',unit:'개'});upsert('items',n);id=n.id;nNew++}
+    if(!id){let cat=x.meta.cat?cats().find(c=>nzName(c.name)===nzName(x.meta.cat)):null;
+      if(!cat&&x.meta.cat){cat={id:uid('c'),name:x.meta.cat,color:cats().length%6,group:'cons'};upsert('cats',cat)}
+      if(!cat)cat=/롤백|비닐|봉투|건전지/.test(x.name)?(cats().find(c=>c.name==='운영')||cats()[0]):(cats().find(c=>c.name==='어메니티')||cats()[0]);
+      const pk=x.meta.orderUnit&&x.meta.pack>1?x.meta.pack:1;
+      const n=newItem({name:x.name.replace(/\s+/g,' ').trim(),catId:cat?cat.id:'',unit:x.meta.unit||'개',orderUnit:pk>1?x.meta.orderUnit:'',pack:pk});upsert('items',n);id=n.id;nNew++}
+    const it=itemById(id),f=fac(it),cy=String(new Date().getFullYear());
+    /* 단가 정하기: ① 프로그램에서 넣은 단가(같은 날짜·수량) ② 엑셀 단가(변경일 반영) ③ 그 해 기존 단가 ④ 올해 이후면 품목 기본 단가 */
+    const oldYear={};S.purchases.filter(p=>p.itemId===id&&has(p.price)).sort((a,b)=>a.date.localeCompare(b.date)).forEach(p=>oldYear[p.date.slice(0,4)]=p.price);
+    const xlPrice=d=>{const inf=x.yp[+d.slice(0,4)];if(!inf)return null;let pr=inf.price||null;inf.changes.forEach(c=>{if(c.date<=d)pr=c.price});return pr?pr/f:null};
+    const priceFor=(d,c)=>has(c.price)?c.price:xlPrice(d)??oldYear[d.slice(0,4)]??(d.slice(0,4)>=cy&&has(it.price)?Number(it.price):null);
     const carry={};S.purchases.filter(p=>p.itemId===id&&p.date>=P.rangeStart&&p.date<=P.lastDate).forEach(p=>{if(has(p.price)||p.vendorId||p.memo)carry[p.date+'|'+p.qty]=p;removeRec('purchases',p.id)});
     S.stockLogs.filter(l=>l.itemId===id&&l.date>=P.prevEnd&&l.date<=P.lastDate).map(l=>l.id).forEach(lid=>removeRec('stockLogs',lid));
-    x.purchases.forEach(p=>{const c=carry[p.date+'|'+p.qty]||{};upsert('purchases',{id:uid('p'),date:p.date,itemId:id,qty:p.qty,price:has(c.price)?c.price:null,vendorId:c.vendorId||'',memo:c.memo||'',src:'excel'});nP++});
+    x.purchases.forEach(p=>{const c=carry[p.date+'|'+p.qty]||{};const pr=priceFor(p.date,c);if(has(pr))nPr++;upsert('purchases',{id:uid('p'),date:p.date,itemId:id,qty:p.qty,price:pr,vendorId:c.vendorId||'',memo:c.memo||'',src:'excel'});nP++});
+    if(x.lastPrice&&String(x.lastYear)>=cy){const np=x.lastPrice/f;if(!has(it.price)||Math.abs(Number(it.price)-np)>1e-6){patch('items',id,{price:np});nUp++}}
     Object.entries(x.logs).forEach(([d,l])=>{upsert('stockLogs',{id:uid('s'),date:d,itemId:id,qty:l.qty,memo:l.memo,src:'excel'});nL++});
     Object.entries(x.usage).forEach(([m,v])=>setMap('usage',m,Object.assign({},S.usage[m]||{},{[id]:v})))});
   S.purchases.sort((a,b)=>a.date.localeCompare(b.date));save();xlPrev=null;
-  toast(`엑셀 반영 완료 · 구매 ${nP}건 · 재고 ${nL}건${nNew?` · 새 품목 ${nNew}개`:''}`);go('home')}
+  toast(`엑셀 반영 완료 · 구매 ${nP}건(단가 ${nPr}건) · 재고 ${nL}건${nNew?` · 새 품목 ${nNew}개`:''}${nUp?` · 기본 단가 ${nUp}개 변경`:''}`);go('home')}
 function inExcel(){
   const P=xlPrev;
   return `<div class="card"><h2>엑셀 불러오기 <small>소모품 입출고 엑셀을 그대로 올리면 기록이 맞춰져요</small></h2>
     <div class="hint" style="margin-top:0">· 롤백·바디워시·샴푸처럼 품목마다 <b>일자 · 입고 수량 · 불출 수량 · 남은 수량</b> 표가 있는 엑셀이면 돼요. 여러 해 파일을 한 번에 골라도 돼요.<br>
       · 엑셀은 이 화면(브라우저) 안에서만 읽어요. 파일 자체는 어디에도 올라가지 않고, 읽은 숫자만 기록으로 저장돼요.<br>
-      · 엑셀 기간 안의 기존 구매·재고 기록은 엑셀 기준으로 바뀌어요. 같은 날짜·같은 수량의 구매에 넣어둔 단가·구매처는 그대로 옮겨요. 엑셀 기간 뒤에 입력한 기록은 그대로 남아요.</div>
+      · 엑셀 기간 안의 기존 구매·재고 기록은 엑셀 기준으로 바뀌어요. 같은 날짜·같은 수량의 구매에 넣어둔 단가·구매처는 그대로 옮겨요. 엑셀 기간 뒤에 입력한 기록은 그대로 남아요.<br>
+      · 단가는 엑셀 오른쪽 칸의 <b>단가·단가 변경</b>을 따라 들어가요. 엑셀에 단가가 없으면 그 해 기존 단가, 올해 구매면 품목 기본 단가를 넣어요.<br>
+      · 엑셀에 처음 보는 품목 이름이 있으면 단위·주문단위·분류를 엑셀에 적힌 대로 새 품목으로 만들어요.</div>
     <label class="btn ghost" style="margin-top:12px;display:inline-block;color:var(--main)">${xlBusy?'읽는 중…':'엑셀 파일 고르기'}<input type="file" id="xlFile" accept=".xlsx,.xls" multiple class="hidden"></label></div>
   ${P?`<div class="card"><h2>미리보기 <small>${P.files.map(esc).join(', ')}</small></h2>
-    <div class="tw"><table style="min-width:640px"><thead><tr><th>엑셀 품목</th><th>프로그램 품목</th><th class="num">기초 재고</th><th class="num">입고 합계</th><th class="num">불출(사용) 합계</th><th class="num">${+P.lastDate.slice(5,7)}/${+P.lastDate.slice(8)} 재고</th><th class="num">구매 건수</th></tr></thead><tbody>
-      ${P.items.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${x.itemName?esc(x.itemName):'<span class="tag t-warn">새 품목으로 추가</span>'}</td><td class="num">${won(x.opening)}</td><td class="num">${won(x.inT)}</td><td class="num">${won(x.outT)}</td><td class="num"><b>${won(x.end)}</b></td><td class="num">${x.purchases.length}</td></tr>`).join('')}</tbody></table></div>
+    <div class="tw"><table style="min-width:640px"><thead><tr><th>엑셀 품목</th><th>프로그램 품목</th><th class="num">기초 재고</th><th class="num">입고 합계</th><th class="num">불출(사용) 합계</th><th class="num">${+P.lastDate.slice(5,7)}/${+P.lastDate.slice(8)} 재고</th><th class="num">구매 건수</th><th class="num">엑셀 단가</th></tr></thead><tbody>
+      ${P.items.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td>${x.itemName?esc(x.itemName):'<span class="tag t-warn">새 품목으로 추가</span>'}</td><td class="num">${won(x.opening)}</td><td class="num">${won(x.inT)}</td><td class="num">${won(x.outT)}</td><td class="num"><b>${won(x.end)}</b></td><td class="num">${x.purchases.length}</td><td class="num">${x.lastPrice?won(x.lastPrice)+'원'+(x.meta.orderUnit?'/'+esc(x.meta.orderUnit):''):'<span style="color:var(--sub)">-</span>'}</td></tr>`).join('')}</tbody></table></div>
+    ${P.skipped.length?`<div class="note warn">품목 이름이 비어 있는 표에 숫자가 있어서 건너뛰었어요 (${P.skipped.map(esc).join(', ')} 시트). 노란 칸에 품목 이름을 쓰고 다시 올려주세요.</div>`:''}
     <div class="note warn">기간 ${P.rangeStart} ~ ${P.lastDate} · 이 기간의 기존 기록 <b>구매 ${P.oldP}건, 재고 ${P.oldL}건</b>이 엑셀 기록으로 바뀌어요.${P.after?` 이후에 입력한 구매 ${P.after}건은 그대로 남아요.`:''}</div>
     <div class="btns"><button class="btn gray" data-act="xl-cancel">취소</button><button class="btn" data-act="xl-apply">프로그램에 반영</button></div></div>`:''}`}
 function afterInput(){if(inSeg==='buy'&&$('#bq'))updBuy('b');if(inSeg==='bulk')bulkTotals()}

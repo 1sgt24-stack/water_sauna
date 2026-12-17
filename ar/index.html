@@ -13,20 +13,20 @@ button{font:inherit;border:0;cursor:pointer;min-height:48px}button:focus-visible
 .go{background:#ff6a1f;color:#fff;font-size:25px;padding:14px 38px;border-radius:999px;box-shadow:0 6px 0 #b54008}.go:active{transform:translateY(4px);box-shadow:0 2px 0 #b54008}
 .s{font-size:15px;color:#cfeeff}
 #top{position:fixed;z-index:2;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));display:flex;gap:10px;align-items:stretch;pointer-events:none}
-#bar{flex:1;min-width:0;background:#082f4ee6;border-radius:18px;padding:11px 14px;text-align:center}
+#time{position:absolute;left:14px;right:14px;bottom:5px;height:4px;border-radius:4px;transform:scaleX(0);transform-origin:0 50%}#bar{position:relative;flex:1;min-width:0;background:#082f4ee6;border-radius:18px;padding:11px 14px;text-align:center}
 #book{pointer-events:auto;background:#ffe08a;color:#0d3b5e;border-radius:18px;padding:6px 14px;line-height:1.15;font-size:18px}#book b{display:block;font-weight:400;font-size:22px}
 #msg{font-size:23px;line-height:1.2}#sub{font-size:16px;color:#cfeeff}
 [data-s=home] #top,[data-s=err] #top{display:none}[data-p=card] #card,[data-p=book] #dex{display:flex}[data-p] #frame{display:none!important}
-#card img{width:min(64vw,38vh);animation:up .5s cubic-bezier(.2,1.6,.4,1)}@keyframes up{from{transform:scale(.3)}}#cnote{color:#ffe08a;font-size:21px}
+#card img{width:min(64vw,38vh);animation:up .5s cubic-bezier(.2,1.6,.4,1)}@keyframes up{from{transform:scale(.3)}}#cstar,.st{color:#ffe08a}#list .st{font-size:15px}#cnote{color:#ffe08a;font-size:21px}
 .b2{background:none;color:#cfeeff;text-decoration:underline;font-size:18px;padding:0 16px}[hidden]{display:none!important}
 #dex{justify-content:safe center}#list{list-style:none;margin:0;padding:0;width:min(100%,430px);display:grid;gap:10px;text-align:left}#list li{display:flex;gap:14px;align-items:center;background:#0a4a7a;border-radius:18px;padding:10px 14px}#list li>div{flex:1;min-width:0}#list img{width:88px;height:88px;object-fit:contain;flex:none}#list b{font-weight:400;font-size:22px;color:#ffe08a}#list p{font-size:16px;line-height:1.35}#list .no{background:#094067}#list .no img{filter:brightness(0);opacity:.45}#list .no b{color:#cfeeff}
 #frame{position:fixed;z-index:1;left:50%;top:43%;width:min(80vw,58vh);aspect-ratio:1;transform:translate(-50%,-50%);display:none;pointer-events:none;
 --c:#ffe08a;background:linear-gradient(var(--c) 0 0) 0 0/52px 7px,linear-gradient(var(--c) 0 0) 0 0/7px 52px,linear-gradient(var(--c) 0 0) 100% 0/52px 7px,linear-gradient(var(--c) 0 0) 100% 0/7px 52px,linear-gradient(var(--c) 0 0) 0 100%/52px 7px,linear-gradient(var(--c) 0 0) 0 100%/7px 52px,linear-gradient(var(--c) 0 0) 100% 100%/52px 7px,linear-gradient(var(--c) 0 0) 100% 100%/7px 52px;background-repeat:no-repeat;animation:b 1.4s ease-in-out infinite}
 [data-s=scan] #frame{display:block}@keyframes b{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){#frame,#card img{animation:none}}
 </style></head><body data-s="home">
-<div id="ar"></div><div id="frame"></div><div id="top"><div id="bar" role="status"><div id="msg"></div><div id="sub"></div></div><button id="book">도감<b id="num"></b></button></div>
+<div id="ar"></div><div id="frame"></div><div id="top"><div id="bar" role="status"><div id="msg"></div><div id="sub"></div><i id="time"></i></div><button id="book">도감<b id="num"></b></button></div>
 <main class="sheet" id="home"><h1>숨은 친구를 깨워라!</h1><p>이 친구들을 찾아 비추고, 물방울 볼로 잡아 도감에 모아요.</p><div class="who"><button data-f="seal"><img src="panel.jpg" alt="">아기 물개</button><button data-f="fish"><img src="fish.jpg" alt="">흰동가리</button><button data-f="panda"><img src="panda.jpg" alt="">아기 판다</button></div><button class="go" id="go">카메라 켜기</button><button class="b2" id="hbook">내 도감 보기</button><p class="s">친구 그림을 누르면 카메라 없이 연습할 수 있어요.<br>카메라 화면은 저장하거나 보내지 않아요.<br>걸을 때는 화면을 보지 말고, 멈춰 서서 즐겨 주세요.</p></main>
 <section class="sheet" id="err"><h1>카메라를 켜지 못했어요</h1><p id="why"></p><button class="go" id="again">다시 해 보기</button></section>
-<section class="sheet" id="card"><p id="cnote"></p><img id="cimg" alt=""><h1 id="cname"></h1><p id="cline"></p><button class="go" id="cgo">계속 찾기</button><button class="b2" id="cbook">도감 보기</button></section>
+<section class="sheet" id="card"><p id="cnote"></p><img id="cimg" alt=""><h1 id="cname"></h1><p id="cstar"></p><p id="cline"></p><button class="go" id="cgo">계속 찾기</button><button class="b2" id="cbook">도감 보기</button></section>
 <section class="sheet" id="dex"><h1 id="bhead"></h1><ul id="list"></ul><button class="go" id="bgo">닫기</button><button class="b2" id="wipe"></button></section>
-<script type="module" src="app.js?v=4"></script></body></html>
+<script type="module" src="app.js?v=5"></script></body></html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>그림 속 물개를 깨워라</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#0d5f99">
+<style>
+@font-face{font-family:JL;src:url(jua-latin.woff2);font-display:swap}@font-face{font-family:JK;src:url(jua-korean.woff2);font-display:swap}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#0d5f99;color:#fff;font:19px/1.45 JL,JK,"Noto Sans KR",sans-serif;-webkit-tap-highlight-color:transparent;word-break:keep-all}
+#ar{position:fixed;inset:0;overflow:hidden;touch-action:manipulation;z-index:0}
+.sheet{position:fixed;inset:0;z-index:3;display:none;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px max(24px,env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom));background:#0d5f99;overflow:auto}
+[data-s=home] #home,[data-s=err] #err{display:flex}
+#home img{width:min(76vw,42vh);border:6px solid #fff;display:block}
+h1{font-size:clamp(32px,9.5vw,46px);line-height:1.08;margin:0;font-weight:400;color:#ffe08a;text-wrap:balance}p{margin:0;max-width:20em}
+button{font:inherit;border:0;cursor:pointer;min-height:48px}button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.go{background:#ff6a1f;color:#fff;font-size:25px;padding:14px 38px;border-radius:999px;box-shadow:0 6px 0 #b54008}.go:active{transform:translateY(4px);box-shadow:0 2px 0 #b54008}
+.pre{background:none;color:#cfeeff;text-decoration:underline;font-size:17px}.s{font-size:15px;color:#cfeeff}
+#bar{position:fixed;z-index:2;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));background:#082f4ee6;border-radius:18px;padding:13px 18px;text-align:center;pointer-events:none}
+#msg{font-size:23px;line-height:1.2}#sub{font-size:16px;color:#cfeeff}
+[data-s=home] #bar,[data-s=err] #bar{display:none}
+#frame{position:fixed;z-index:1;left:50%;top:43%;width:min(80vw,58vh);aspect-ratio:1;transform:translate(-50%,-50%);display:none;pointer-events:none;
+--c:#ffe08a;background:linear-gradient(var(--c) 0 0) 0 0/52px 7px,linear-gradient(var(--c) 0 0) 0 0/7px 52px,linear-gradient(var(--c) 0 0) 100% 0/52px 7px,linear-gradient(var(--c) 0 0) 100% 0/7px 52px,linear-gradient(var(--c) 0 0) 0 100%/52px 7px,linear-gradient(var(--c) 0 0) 0 100%/7px 52px,linear-gradient(var(--c) 0 0) 100% 100%/52px 7px,linear-gradient(var(--c) 0 0) 100% 100%/7px 52px;background-repeat:no-repeat;animation:b 1.4s ease-in-out infinite}
+[data-s=scan] #frame{display:block}@keyframes b{50%{opacity:.45}}@media(prefers-reduced-motion:reduce){#frame{animation:none}}
+</style></head><body data-s="home">
+<div id="ar"></div><div id="frame"></div><div id="bar" role="status"><div id="msg"></div><div id="sub"></div></div>
+<main class="sheet" id="home"><h1>그림 속 물개를 깨워라!</h1><img src="panel.jpg" alt="구명조끼를 입은 아기 물개 그림"><p>벽에 붙은 이 그림을 찾아 카메라로 비춰 주세요.</p><button class="go" id="go">카메라 켜기</button><p class="s">카메라 화면은 저장하거나 보내지 않아요.<br>걸을 때는 화면을 보지 말고, 멈춰 서서 즐겨 주세요.</p><button class="pre" id="pre">카메라 없이 미리 보기</button></main>
+<section class="sheet" id="err"><h1>카메라를 켜지 못했어요</h1><p id="why"></p><button class="go" id="again">다시 해 보기</button></section>
+<script type="module" src="app.js"></script></body></html>

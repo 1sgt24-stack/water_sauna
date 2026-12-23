@@ -423,7 +423,7 @@ async function initStore(){
     fdb=firebase.firestore();docRef=fdb.collection(CLOUD_COL).doc(CLOUD_DOC);
     const snap=await withTimeout(docRef.get(),7000);mode='cloud';
     if(snap.exists){S=normalize(snap.data().state);const a=tidy(),b=patchData();if(a||b)await flush()}
-    else{S=startState();await importLegacy(true);patchData();dirty={__all:true};await flush()}
+    else{S=startState();patchData();dirty={__all:true};await flush()}
     docRef.onSnapshot(s=>{if(s.metadata.hasPendingWrites)return;const d=s.data();if(!d||d.clientId===CLIENT)return;
       S=mergeState(normalize(d.state),S,dirty);render()});
   }catch(e){mode='local';let l=null;try{l=JSON.parse(localStorage.getItem(LOCAL_KEY)||'null')}catch(_){}
@@ -1122,10 +1122,7 @@ function vSet(){const hiddenEq=S.items.filter(i=>!isCons(i)).length;
       <button class="btn ghost sm" data-act="exp-stock">현재 재고 엑셀용(CSV)</button>
       <label class="btn ghost sm" style="margin:0;color:var(--main)">백업 불러오기<input type="file" accept=".json" id="importFile" class="hidden"></label></div>
     <div class="hint">매달 초에 백업 파일을 한 번 받아두면 안전해요. 불러오기를 하면 지금 데이터가 백업 파일 내용으로 바뀌어요.</div></div>
-  <div class="card"><h2>기존 프로그램 데이터</h2>
-    <div class="hint" style="margin-top:0">${mode==='cloud'?'기존 사우나 프로그램(index.html)의 소모품 품목·구매·소모 기록·입장객을 가져와요. 이미 있는 기록은 건너뛰어요.':'미리보기에서는 기존 데이터에 연결할 수 없어요. GitHub 주소에서 열면 쓸 수 있어요.'}</div>
-    ${mode==='cloud'?'<div class="btns" style="justify-content:flex-start"><button class="btn ghost sm" style="flex:0 0 auto" data-act="legacy">다시 가져오기</button></div>':''}
-    ${hiddenEq?`<div class="note warn">예전에 비품으로 등록한 품목 ${hiddenEq}개가 숨겨져 있어요. 이 프로그램은 소모품만 관리해요. <button class="link" data-act="del-equip">비품 품목과 기록 지우기</button></div>`:''}</div>
+  ${hiddenEq?`<div class="card"><h2>숨겨진 비품 기록</h2><div class="note warn" style="margin-top:0">예전에 비품으로 등록한 품목 ${hiddenEq}개가 숨겨져 있어요. 이 프로그램은 소모품만 관리해요. <button class="link" data-act="del-equip">비품 품목과 기록 지우기</button></div></div>`:''}
   <div class="card"><h2>초기화</h2>
     <div class="btns" style="justify-content:flex-start;margin-top:0">${mode!=='cloud'?'<button class="btn gray sm" style="flex:0 0 auto" data-act="ask-demo">체험용 예시 데이터 넣기</button>':''}<button class="btn danger-soft sm" style="flex:0 0 auto" data-act="ask-reset">처음 상태로 되돌리기</button></div>
     <div id="confirmArea"></div></div>
@@ -1236,7 +1233,7 @@ document.addEventListener('click',e=>{const t=e.target.closest('button,[data-tab
     case 'exp-stock':{const rows=[['분류','품목','단위','남은 수량','최소 보유량','단가','재고 금액','구매처','상태']];
       consAll().forEach(it=>{const st=stockNow(it.id),pr=priceOf(it);rows.push([catOf(it).name,it.name,it.unit,st??'',minOf(it),pr??'',st!=null&&pr?st*pr:'',(vendorById(it.vendorId)||{}).name||'',it.active===false?'사용 안 함':isLow(it)?'부족':'정상'])});
       download(`사우나소모품_재고_${today()}.csv`,toCsv(rows),'text/csv;charset=utf-8');break}
-    case 'legacy':importLegacy(false);break;
+    
     case 'xl-cancel':xlPrev=null;render();break;
     case 'xl-apply':applyExcel();break;
     case 'del-equip':armOrRun(t,()=>{S.items.filter(i=>!isCons(i)).forEach(it=>{S.purchases.filter(p=>p.itemId===it.id).map(p=>p.id).forEach(x=>removeRec('purchases',x));S.stockLogs.filter(l=>l.itemId===it.id).map(l=>l.id).forEach(x=>removeRec('stockLogs',x));removeRec('items',it.id)});
